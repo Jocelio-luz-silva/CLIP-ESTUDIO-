@@ -1,0 +1,16 @@
+JLS SOFT · Clip Studio (PWA)
+
+COMO PUBLICAR (GitHub Pages)
+1. Crie um repositório e envie TODOS os arquivos desta pasta, mantendo a pasta "icons".
+2. Settings > Pages > Deploy from a branch > main > / (root).
+3. Abra https://SEUUSUARIO.github.io/NOMEDOREPO/ no Chrome do celular.
+4. Toque em "📲 Instalar" (ou menu do Chrome > Instalar app).
+
+NO IPHONE: Safari > Compartilhar > Adicionar à Tela de Início.
+
+TESTE RÁPIDO: arraste a pasta em app.netlify.com/drop para ganhar um link https.
+
+COMPARTILHAR PARA O APP (Android): depois de instalado, no YouTube toque em
+Compartilhar e escolha "Clip Studio".
+
+PARA ATUALIZAR: troque os arquivos e mude o número em sw.js (const V='clip-studio-v2' -> v3).

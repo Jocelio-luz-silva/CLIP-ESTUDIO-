@@ -814,35 +814,18 @@ function parseChapters(desc,dur){
     if(m){const t=parseT(m[1]);if(t<=dur)out.push({t,label:m[2].trim()})}}
   out.sort((a,b)=>a.t-b.t);return out.length>=2?out:[];
 }
-async function analyzeYTNoKey(){
-  const L=+$('#aLen').value,K=+$('#aQty').value;
-  setStatus('Lendo capítulos do vídeo…',.4);
-  let desc='',len=0;
-  try{const html=await pfetch('https://www.youtube.com/watch?v='+S.id);
-    const m=html.match(/"shortDescription":"((?:[^"\\]|\\.)*)"/);if(m)desc=JSON.parse('"'+m[1]+'"');
-    const l=html.match(/"lengthSeconds":"(\d+)"/);if(l)len=+l[1]}catch{}
-  if(yt&&yt.getDuration&&yt.getDuration()>0)S.dur=yt.getDuration();else if(len)S.dur=len;
-  if(!S.dur)throw new Error('Aguarde o player carregar e toque em Analisar');
-  const dur=S.dur;S.scenes=parseChapters(desc,dur);S.score=[];
-  let note;
-  if(S.scenes.length){
-    S.moments=S.scenes.map((c,i)=>({s:c.t,e:Math.min(dur,c.t+L,S.scenes[i+1]?S.scenes[i+1].t:dur),score:0,why:'Capítulo: '+c.label})).slice(0,K*2);
-    note='Usei os capítulos do vídeo como momentos.';
-  }else{
-    S.moments=[];for(let t=0;t<dur-3&&S.moments.length<30;t+=L)S.moments.push({s:t,e:Math.min(dur,t+L),score:0,why:'Parte '+(S.moments.length+1)});
-    note='Sem capítulos: dividi o vídeo em partes iguais. Você também pode marcar Início/Fim à mão.';
-  }
-  $('#aNote').innerHTML=`<div class="note">${note}<br>Para detectar cenas, movimento e áudio automaticamente, use <b>"Editar com o arquivo do vídeo"</b>.</div>`;
-  setStatus(`Pronto: ${S.moments.length} trechos sugeridos.`,null);renderMoments();
-}
 const htmlText=s=>new DOMParser().parseFromString(String(s||'').replace(/<br\s*\/?>/gi,'\n'),'text/html').body.textContent||'';
 async function infoApi(id){
   const v=(await api('videos',{part:'snippet,contentDetails',id})).items?.[0];if(!v)throw new Error('Vídeo não encontrado');
   const out={title:v.snippet.title,dur:isoDur(v.contentDetails.duration),desc:v.snippet.description,chapters:null,comments:[]};
-  try{let tok=null;for(let p=0;p<3;p++){
-    const r=await api('commentThreads',{part:'snippet',videoId:id,maxResults:100,order:'relevance',textFormat:'html',...(tok?{pageToken:tok}:{})});
-    for(const it of r.items||[]){const sn=it.snippet.topLevelComment.snippet;out.comments.push({text:htmlText(sn.textDisplay),likes:sn.likeCount||0})}
-    tok=r.nextPageToken;if(!tok)break}}catch{out.commentsOff=true}
+  const owner=v.snippet.channelId,seen=new Set();
+  const push=(key,sn)=>{if(seen.has(key))return;seen.add(key);out.comments.push({text:htmlText(sn.textDisplay),likes:sn.likeCount||0,creator:!!owner&&sn.authorChannelId?.value===owner})};
+  for(const order of ['relevance','time']){
+    try{let tok=null;for(let p=0;p<(order==='relevance'?4:2);p++){
+      const r=await api('commentThreads',{part:'snippet,replies',videoId:id,maxResults:100,order,textFormat:'html',...(tok?{pageToken:tok}:{})});
+      for(const it of r.items||[]){push(it.id,it.snippet.topLevelComment.snippet);for(const rp of it.replies?.comments||[])push(rp.id,rp.snippet)}
+      tok=r.nextPageToken;if(!tok)break}}catch{if(order==='relevance')out.commentsOff=true}
+  }
   return out;
 }
 async function infoNoKey(id){
@@ -853,45 +836,65 @@ async function infoNoKey(id){
     if(!j.nextpage||p===1)break;j=await piped('/nextpage/comments/'+id+'?nextpage='+encodeURIComponent(j.nextpage))}}catch{out.commentsOff=true}
   return out;
 }
+/* Extrai horários de um comentário: 12:30, 1:02:03, "minuto 12", "12 min", "12m30s" */
+function extractTimes(text,dur){
+  const out=[];let m;
+  const a=/\b(?:(\d{1,2}):)?([0-5]?\d):([0-5]\d)\b/g;
+  while((m=a.exec(text)))out.push({t:(+m[1]||0)*3600+ +m[2]*60+ +m[3],w:1});
+  const b=/\b(\d{1,3})\s?(?:min|minutos?)(?:\s?(?:e\s?)?(\d{1,2})\s?(?:s|seg|segundos)?)?\b/gi;
+  while((m=b.exec(text)))out.push({t:+m[1]*60+(+m[2]||0),w:.6});
+  const c=/\bminuto\s(\d{1,3})\b/gi;while((m=c.exec(text)))out.push({t:+m[1]*60,w:.6});
+  const d=/\b(\d{1,3})m(\d{1,2})s\b/gi;while((m=d.exec(text)))out.push({t:+m[1]*60+ +m[2],w:.8});
+  return out.filter(x=>x.t>=1&&x.t<dur);
+}
+const KW=/melhor|final|resultado|revela|segredo|dica|momento|engra[cç]|rea[cç][aã]o|surpres|\bgol\b|incr[ií]vel|\btop\b|highlight|best|funny|reveal|truque|erro|problema|conclus|exemplo|demonstra/i;
 async function analyzeYT(){
   const L=+$('#aLen').value,K=+$('#aQty').value;
+  const equalParts=(dur,why)=>{const arr=[];for(let t=0;t<dur*0.97-3&&arr.length<30;t+=L)arr.push({s:t,e:Math.min(dur,t+L),score:0,why:(arr.length?'Parte '+(arr.length+1):'Abertura (gancho)')+why});return arr};
   if(!hasKey()&&!pipedList().length){
-    const dur=S.dur;S.score=[];S.scenes=[];S.moments=[];
-    for(let t=0;t<dur-3;t+=L)S.moments.push({s:t,e:Math.min(dur,t+L),score:0,why:'Parte '+(S.moments.length+1)+' do vídeo'});
+    S.score=[];S.scenes=[];S.moments=equalParts(S.dur,' do vídeo');
     $('#aNote').innerHTML='<div class="note">Dividi o vídeo em partes automáticas. Ouça e ajuste o início/fim de cada clipe. Para achar cenas e picos de áudio sozinho, use <b>"Editar com o arquivo do vídeo"</b>.</div>';
     setStatus(`Pronto: ${S.moments.length} partes sugeridas.`,null);renderMoments();return;
   }
-  setStatus('Lendo dados do vídeo…',.2);
+  setStatus('Lendo capítulos e comentários…',.2);
   let info;
   try{info=hasKey()?await infoApi(S.id):await infoNoKey(S.id)}
   catch(e){
     S.score=[];S.moments=[];S.scenes=[];
-    $('#aNote').innerHTML=`<div class="note">${esc(e.message)}<br>Use <b>Dividir em partes iguais</b> (em ⚙ Opções) ou marque os momentos manualmente.</div>`;
+    $('#aNote').innerHTML=`<div class="note">${esc(e.message)}<br>Use <b>Dividir em partes iguais</b> (em Opções) ou marque os momentos manualmente.</div>`;
     setStatus('Sem dados automáticos para este vídeo.');renderMoments();return;
   }
   if(info.title){S.title=info.title;$('#vTitle').textContent=S.title}
   S.dur=info.dur||S.dur;const dur=S.dur;
   S.scenes=(info.chapters&&info.chapters.length>=2?info.chapters.filter(c=>c.t<=dur):parseChapters(info.desc,dur)).sort((a,b)=>a.t-b.t);
-  setStatus('Procurando os trechos mais citados…',.7);
+  setStatus('Calculando os trechos de maior engajamento…',.7);
   const hits=[];
-  for(const c of info.comments){const re=/\b(?:(\d{1,2}):)?([0-5]?\d):([0-5]\d)\b/g;let m;
-    while((m=re.exec(c.text))){const t=(+m[1]||0)*3600+ +m[2]*60+ +m[3];if(t<dur)hits.push({t,w:1+Math.log2(1+c.likes)})}}
+  for(const c of info.comments){const base=(1+Math.log2(1+c.likes))*(c.creator?3:1);
+    for(const x of extractTimes(c.text,dur))hits.push({t:x.t,w:base*x.w,k:c.creator?'cr':'c'})}
+  const nCom=hits.length;
+  S.scenes.forEach(c=>{if(c.t>0&&c.t<dur-5)hits.push({t:c.t+5,w:KW.test(c.label||'')?3:.8,k:'ch'})});
   const secs=Math.ceil(dur);const sc=new Array(secs).fill(0);
   hits.forEach(h=>{for(let s=Math.max(0,Math.floor(h.t-10));s<Math.min(secs,h.t+10);s++)sc[s]+=h.w*Math.exp(-((s-h.t)**2)/(2*16))});
   const mx=Math.max(...sc,0);let notes='';
-  if(hits.length>=3&&mx>0){
+  if(nCom>=3&&mx>0){
     S.score=sc.map(x=>x/mx);
-    S.moments=pickMoments(S.score,L,K).map(m=>{const cnt=hits.filter(h=>h.t>=m.s&&h.t<=m.e).length;
-      const ch=[...S.scenes].reverse().find(c=>c.t<=m.s);m.why=`${cnt} menções de tempo nos comentários`+(ch?` · capítulo: ${ch.label}`:'');return snap(m)});
+    S.moments=pickMoments(S.score,L,K).map(m=>{
+      const inW=hits.filter(h=>h.t>=m.s&&h.t<=m.e);const cm=inW.filter(h=>h.k!=='ch').length,cr=inW.some(h=>h.k==='cr');
+      const ch=[...S.scenes].reverse().find(c=>c.t<=m.s);
+      m.why=(cm?`${cm} menç${cm>1?'ões':'ão'} de horário nos comentários`+(cr?' (inclui o criador)':''):'Início de capítulo com palavra-chave')+(ch&&ch.label?` · capítulo: ${ch.label}`:'');
+      return snap(m)});
+    notes='Sugestões baseadas no <b>engajamento do público</b>: comentários com horário (valem mais se tiverem curtidas ou forem do criador) e capítulos. Não é análise da imagem.';
   }else if(S.scenes.length){
-    S.score=[];S.moments=S.scenes.map((c,i)=>({s:c.t,e:Math.min(dur,c.t+L,S.scenes[i+1]?S.scenes[i+1].t:dur),score:0,why:'Capítulo: '+c.label})).slice(0,K*2);
-    notes='Poucos comentários com tempo marcado: sugeri o começo de cada capítulo.';
+    const ord=S.scenes.map((c,i)=>({c,i,k:KW.test(c.label||'')?1:0})).sort((a,b)=>b.k-a.k||a.i-b.i).slice(0,K*2);
+    S.score=[];S.moments=ord.sort((a,b)=>a.i-b.i).map(({c,i})=>({s:c.t,e:Math.min(dur,c.t+L,S.scenes[i+1]?S.scenes[i+1].t:dur),score:0,why:'Capítulo: '+c.label}));
+    notes='Poucos comentários com horário: usei os <b>capítulos</b> (os com palavras como "melhor", "dica" ou "resultado" vêm primeiro).';
   }else{
-    S.score=[];S.moments=[];notes='Este vídeo não tem capítulos nem comentários com tempo marcado suficientes. Use "Dividir em partes iguais" ou marque manualmente.';
+    S.score=[];S.moments=equalParts(dur,' · sem dados de engajamento');
+    notes='Este vídeo não tem capítulos nem comentários com horário. Dividi em <b>partes iguais</b>, começando pela abertura. Ajuste à mão.';
   }
-  if(info.commentsOff)notes+=(notes?' ':'')+'Comentários indisponíveis.';
-  $('#aNote').innerHTML=`<div class="note">${notes?esc(notes)+'<br>':''}No YouTube a análise usa <b>capítulos e comentários</b>. Para análise de <b>cenas, movimento e áudio</b>, use <b>"Editar com o arquivo do vídeo"</b>.</div>`;
-  setStatus(`Pronto: ${S.scenes.length} capítulos e ${S.moments.length} momentos sugeridos.`,null);renderMoments();
+  if(info.commentsOff)notes+=(notes?' ':'')+'Comentários indisponíveis neste vídeo.';
+  $('#aNote').innerHTML=`<div class="note">${notes}<br>Para detectar <b>cenas, movimento e áudio</b>, use <b>"Editar com o arquivo do vídeo"</b>.</div>`;
+  setStatus(`Pronto: ${S.moments.length} momentos sugeridos (${nCom} menções de horário lidas).`,null);renderMoments();
 }
 
 /* ============ PWA: instalar, offline e receber links compartilhados ============ */

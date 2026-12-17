@@ -197,8 +197,8 @@ details[open]>summary{color:var(--ac)}
         <div><label>Duração final</label><select id="mxTot"><option value="0" selected>Igual à inspiração</option><option value="15">15 s</option><option value="30">30 s</option><option value="45">45 s</option><option value="60">60 s</option></select></div>
         <div><label>Áudio</label><select id="mxAud"><option value="ref">Da inspiração</option><option value="music">Minha música</option><option value="clips">Dos vídeos do cliente</option><option value="none">Sem áudio</option></select></div>
         <div><label>Transição</label><select id="mxTr"><option value="auto" selected>Igual à inspiração</option><option value="cut">Corte seco</option><option value="fade">Suave (fade)</option><option value="zoom">Zoom nas batidas</option><option value="whip">Borrão de movimento (whip)</option><option value="flash">Clarão branco (flash)</option><option value="slide">Deslizar</option><option value="wipe">Cortina</option><option value="glitch">Glitch digital</option><option value="zoomthru">Zoom atravessando</option></select></div>
-        <div><label>Qualidade</label><select id="mxQ"><option value="0.75">Leve (540p, mais rápido)</option><option value="1">Alta (720p)</option><option value="1.5">Full HD (1080p)</option><option value="orig" selected>Original (arquivos ou inspiração)</option></select></div>
-        <div><label>Fluidez</label><select id="mxFps"><option value="30" selected>30 quadros/s (padrão)</option><option value="60">60 quadros/s (suave, mais pesado)</option></select></div>
+        <div><label>Qualidade</label><select id="mxQ"><option value="0.75">Leve (540p, mais rápido)</option><option value="1">Alta (720p)</option><option value="1.5">Full HD (1080p)</option><option value="orig" selected>Igual à inspiração (resolução do vídeo de referência)</option></select></div>
+        <div><label>Fluidez</label><select id="mxFps"><option value="ref" selected>Igual à inspiração</option><option value="24">24 quadros/s (cinema)</option><option value="25">25 quadros/s</option><option value="30">30 quadros/s</option><option value="50">50 quadros/s</option><option value="60">60 quadros/s (mais pesado)</option></select></div>
         <div><label>Enquadramento</label><select id="mxFit"><option value="fill" selected>Preencher a tela</option><option value="fit">Mostrar inteiro (fundo desfocado)</option></select></div>
       </div>
       <label>Modelos prontos</label>
@@ -1066,16 +1066,27 @@ $('#mxRefIn').onchange=async e=>{
     v.currentTime=0;v.loop=true;
     const avg0=shots.reduce((a,b)=>a+b,0)/shots.length;
     const trAuto=nc>=2&&grad/nc>.4?'fade':avg0<1.3?'zoom':'cut';
-    MX.ref={url,el:v,dur,lim,shots,auto,name:f.name,look,tr:trAuto,buf:null,vw:v.videoWidth,vh:v.videoHeight,endCard:tail>=1.5?Math.min(5,Math.round(tail)):0};const rr=MX.ref;
+    MX.ref={url,el:v,dur,lim,shots,auto,name:f.name,look,tr:trAuto,buf:null,vw:v.videoWidth,vh:v.videoHeight,endCard:tail>=1.5?Math.min(5,Math.round(tail)):0};const rr=MX.ref;rr.vbr=Math.max(5e5,f.size*8/dur-128000);rr.fps=await mxEstFps(v);
     rr.bp=f.size<150e6?new Promise(r=>setTimeout(r,500)).then(()=>mxDecode(f)).then(b=>{rr.buf=b;return b}):Promise.resolve(null);
     const avg=shots.reduce((a,b)=>a+b,0)/shots.length,ar=v.videoWidth/v.videoHeight;
     $('#mxFmt').value=ar<.8?'9:16':ar>1.3?'16:9':'1:1';
     const info=$('#mxRefInfo');info.hidden=false;
-    info.innerHTML=`<b>${esc(f.name)}</b><br>${auto?'Poucos cortes detectados — usei o ritmo escolhido.':shots.length+' cenas'} · média de ${avg.toFixed(1).replace('.',',')} s por cena · ${fmt(lim)} analisados<br>Estilo copiado: ${mxLookTxt(look,trAuto)}${MX.ref.endCard?' · cartão final de ~'+MX.ref.endCard+' s':''}<br>Resolução: ${v.videoWidth}×${v.videoHeight}`;
+    info.innerHTML=`<b>${esc(f.name)}</b><br>${auto?'Poucos cortes detectados — usei o ritmo escolhido.':shots.length+' cenas'} · média de ${avg.toFixed(1).replace('.',',')} s por cena · ${fmt(lim)} analisados<br>Estilo copiado: ${mxLookTxt(look,trAuto)}${MX.ref.endCard?' · cartão final de ~'+MX.ref.endCard+' s':''}<br>Resolução: ${v.videoWidth}×${v.videoHeight} · ${MX.ref.fps} quadros/s · ~${(MX.ref.vbr/1e6).toFixed(1).replace('.',',')} Mbps`;
     mxProg();mxSet('Ritmo da inspiração pronto.');
   }catch(err){mxProg();mxSet('');toast('Inspiração: '+err.message,'bad')}
 };
 
+async function mxEstFps(v){
+  if(!v.requestVideoFrameCallback)return 30;
+  try{v.muted=true;v.loop=false;v.currentTime=Math.min(1,Math.max(0,v.duration-2));
+    const ts=[];await new Promise(res=>{let n=0;const cb=(now,md)=>{ts.push(md.mediaTime);if(++n<16)v.requestVideoFrameCallback(cb);else res()};v.requestVideoFrameCallback(cb);v.play().catch(res);setTimeout(res,3000)});
+    v.pause();v.currentTime=0;v.loop=true;const d=[];for(let i=1;i<ts.length;i++)if(ts[i]>ts[i-1])d.push(ts[i]-ts[i-1]);
+    if(d.length<4)return 30;d.sort((a,b)=>a-b);const f=1/d[d.length>>1];return [24,25,30,50,60].reduce((a,b)=>Math.abs(b-f)<Math.abs(a-f)?b:a)}
+  catch{return 30}}
+function mxFps(){const v=$('#mxFps').value;return v==='ref'?((MX.ref&&MX.ref.fps)||30):(+v||30)}
+function mxBitrate(W,H,fps){const R=MX.ref;
+  if($('#mxQ').value==='orig'&&R&&R.vbr)return Math.round(clamp(Math.max(R.vbr*1.6,W*H*fps*.1),6e6,50e6));
+  return Math.round(clamp(W*H*fps*.2,4e6,50e6))}
 function mxLookTxt(L,tr){const a=[];a.push(L.l<85?'imagem escura':L.l>150?'imagem clara':'brilho médio');a.push(L.sat>70?'cores vivas':L.sat<30?'cores sóbrias':'cores naturais');
   const w=L.r-L.b;if(w>14)a.push('tom quente');else if(w<-14)a.push('tom frio');a.push(L.motion>.09?'muito movimento':L.motion<.03?'cenas calmas':'movimento moderado');
   a.push(tr==='fade'?'transições suaves':tr==='zoom'?'zoom nos cortes':'cortes secos');return a.join(' · ')}
@@ -1169,7 +1180,7 @@ function mxMakePlan(shuffle){
   MX.last=MX.plan.length-1;MX.vtot=MX.plan.reduce((a,s)=>a+s.d,0);
   if(useEnd){MX.plan[MX.plan.length-1].fadeOut=true;MX.plan.push({end:true,m:-1,d:endD,off:0})}
   const tot=MX.plan.reduce((a,s)=>a+s.d,0);
-  $('#mxPlan').innerHTML=`<div class="mut" style="margin-top:10px">${MX.plan.length} cenas · ${tot.toFixed(1).replace('.',',')} s${bt?' · batida ≈ '+bt.bpm+' BPM':''}</div><div class="mxplan">${MX.plan.map(s=>s.end?`<div class="sh"><div style="width:64px;height:90px;border-radius:8px;background:#000;border:1px solid var(--line);display:grid;place-items:center;font-size:11px">FIM</div>${s.d.toFixed(1).replace('.',',')}s</div>`:`<div class="sh"><img src="${M[s.m].thumb}" alt="">${s.d.toFixed(1).replace('.',',')}s</div>`).join('')}</div>`;
+  $('#mxPlan').innerHTML=`<div class="mut" style="margin-top:10px">${MX.plan.length} cenas · ${tot.toFixed(1).replace('.',',')} s${bt?' · batida ≈ '+bt.bpm+' BPM':''} · saída ${mxOutDim().join('×')} · ${mxFps()} fps · ~${(mxBitrate(...mxOutDim(),mxFps())/1e6).toFixed(0)} Mbps</div><div class="mxplan">${MX.plan.map(s=>s.end?`<div class="sh"><div style="width:64px;height:90px;border-radius:8px;background:#000;border:1px solid var(--line);display:grid;place-items:center;font-size:11px">FIM</div>${s.d.toFixed(1).replace('.',',')}s</div>`:`<div class="sh"><img src="${M[s.m].thumb}" alt="">${s.d.toFixed(1).replace('.',',')}s</div>`).join('')}</div>`;
   $('#mxAct').hidden=false;$('#mxPvBox').hidden=false;mxFrameSize();mxDrawStill();return true;
 }
 function mxFrameSize(){const [W,H]=DIM[$('#mxFmt').value];const cv=$('#mxCv');const k=Math.min(360/W,640/H);cv.width=Math.round(W*k);cv.height=Math.round(H*k)}
@@ -1180,10 +1191,10 @@ const mxBuildGo=async sh=>{mxSet('Preparando…');try{await Promise.all([MX.ref&
 $('#mxBuild').onclick=()=>mxBuildGo(false);
 $('#mxShuf').onclick=()=>mxBuildGo(true);
 const MXPRE={
-  trans:{mxTr:'whip',mxSync:1,mxSlow:1,mxVig:1,mxEnd:1,mxLook:1,mxGrade:'insp',mxFmt:'9:16',mxQ:'orig',mxFps:'30',mxFit:'fill',mxKb:1,mxPos:'ml',mxFade:1,mxPulse:0,mxShake:0,mxFlash:0,mxLive:0,mxGlow:0,mxGrain:0,mxBokeh:0,mxCine:0,mxBar:0,mxCapAn:'pop',mxCapSt:'outline'},
-  cine:{mxTr:'fade',mxSync:0,mxSlow:1,mxVig:1,mxEnd:1,mxGrade:'cinema',mxFmt:'9:16',mxQ:'orig',mxFps:'30',mxFit:'fill',mxKb:1,mxFade:1,mxGlow:1,mxGrain:1,mxLive:1,mxCine:1,mxPulse:0,mxShake:0,mxFlash:0,mxBokeh:0,mxBar:0,mxCapAn:'fade',mxCapSt:'outline',mxPos:'bc'},
-  energia:{mxTr:'glitch',mxSync:1,mxSlow:0,mxVig:0,mxEnd:1,mxGrade:'vivid',mxFmt:'9:16',mxQ:'orig',mxFps:'30',mxFit:'fill',mxKb:1,mxPulse:1,mxShake:1,mxFlash:1,mxBokeh:1,mxBar:1,mxGlow:1,mxGrain:0,mxLive:0,mxCine:0,mxFade:0,mxCapAn:'pop',mxCapSt:'box',mxPos:'tr'},
-  limpo:{mxTr:'fade',mxSync:0,mxSlow:0,mxVig:0,mxEnd:0,mxGrade:'none',mxFmt:'9:16',mxQ:'orig',mxFps:'30',mxFit:'fill',mxKb:1,mxPulse:0,mxShake:0,mxFlash:0,mxLive:0,mxGlow:0,mxGrain:0,mxBokeh:0,mxCine:0,mxBar:0,mxFade:1,mxCapAn:'fade',mxCapSt:'outline',mxPos:'tr'}};
+  trans:{mxTr:'whip',mxSync:1,mxSlow:1,mxVig:1,mxEnd:1,mxLook:1,mxGrade:'insp',mxFmt:'9:16',mxQ:'orig',mxFps:'ref',mxFit:'fill',mxKb:1,mxPos:'ml',mxFade:1,mxPulse:0,mxShake:0,mxFlash:0,mxLive:0,mxGlow:0,mxGrain:0,mxBokeh:0,mxCine:0,mxBar:0,mxCapAn:'pop',mxCapSt:'outline'},
+  cine:{mxTr:'fade',mxSync:0,mxSlow:1,mxVig:1,mxEnd:1,mxGrade:'cinema',mxFmt:'9:16',mxQ:'orig',mxFps:'ref',mxFit:'fill',mxKb:1,mxFade:1,mxGlow:1,mxGrain:1,mxLive:1,mxCine:1,mxPulse:0,mxShake:0,mxFlash:0,mxBokeh:0,mxBar:0,mxCapAn:'fade',mxCapSt:'outline',mxPos:'bc'},
+  energia:{mxTr:'glitch',mxSync:1,mxSlow:0,mxVig:0,mxEnd:1,mxGrade:'vivid',mxFmt:'9:16',mxQ:'orig',mxFps:'ref',mxFit:'fill',mxKb:1,mxPulse:1,mxShake:1,mxFlash:1,mxBokeh:1,mxBar:1,mxGlow:1,mxGrain:0,mxLive:0,mxCine:0,mxFade:0,mxCapAn:'pop',mxCapSt:'box',mxPos:'tr'},
+  limpo:{mxTr:'fade',mxSync:0,mxSlow:0,mxVig:0,mxEnd:0,mxGrade:'none',mxFmt:'9:16',mxQ:'orig',mxFps:'ref',mxFit:'fill',mxKb:1,mxPulse:0,mxShake:0,mxFlash:0,mxLive:0,mxGlow:0,mxGrain:0,mxBokeh:0,mxCine:0,mxBar:0,mxFade:1,mxCapAn:'fade',mxCapSt:'outline',mxPos:'tr'}};
 $$('[data-pre]').forEach(b=>b.onclick=()=>{const P=MXPRE[b.dataset.pre];
   for(const k in P){const e=$('#'+k);if(!e)continue;if(e.type==='checkbox')e.checked=!!P[k];else e.value=P[k]}
   if(MX.ref&&MX.ref.endCard&&P.mxEnd)$('#mxEndD').value=String(clamp(MX.ref.endCard,2,5));
@@ -1357,6 +1368,15 @@ function mxNode(el){
 
 async function mxDecode(file){try{mxCtx();const ab=await file.arrayBuffer();return await new Promise((res,rej)=>{const p=MX.actx.decodeAudioData(ab,res,rej);if(p&&p.catch)p.catch(rej)})}catch{return null}}
 /* --- execução (pré-visualização ou gravação) --- */
+function mxOutDim(){ // resolução final: igual à do vídeo de inspiração (ou a maior dos arquivos, sem inspiração)
+  const qv=$('#mxQ').value,q=qv==='orig'?1:(+qv||1),ev=x=>Math.round(x/2)*2,fm=$('#mxFmt').value,fitm=$('#mxFit').value==='fit';
+  if(qv!=='orig')return DIM[fm].map(x=>ev(x*q));
+  const R=MX.ref;
+  if(R&&R.vw){const [bw,bh]=DIM[fm];
+    if(Math.abs((R.vw/R.vh)/(bw/bh)-1)<.03){const k=Math.min(1,3840/Math.max(R.vw,R.vh));return[ev(R.vw*k),ev(R.vh*k)]}
+    return origDim(fm,R.vw,R.vh,false)}
+  let best=null;MX.media.forEach(m=>{const d=origDim(fm,m.w,m.h,fitm);if(!best||d[0]*d[1]>best[0]*best[1])best=d});
+  return best||DIM[fm].map(x=>ev(x*q))}
 async function mxRun(record){
   if(MX.running)return toast('Aguarde terminar');
   if(!MX.plan.length&&!mxMakePlan(false))return;
@@ -1364,15 +1384,13 @@ async function mxRun(record){
   MX.running=true;MX.stop=false;$('#mxOut').innerHTML='';
   const qv=$('#mxQ').value,q=qv==='orig'?1:(+qv||1),ev=x=>Math.round(x/2)*2;
   let [W,H]=[$('#mxCv').width,$('#mxCv').height];
-  if(record){const fm=$('#mxFmt').value,fitm=$('#mxFit').value==='fit';
-    if(qv==='orig'&&MX.media.length){let best=null;const upd=d=>{if(!best||d[0]*d[1]>best[0]*best[1])best=d};MX.media.forEach(m=>upd(origDim(fm,m.w,m.h,fitm)));if(MX.ref&&MX.ref.vw)upd(origDim(fm,MX.ref.vw,MX.ref.vh,fitm));[W,H]=best}
-    else[W,H]=DIM[fm].map(x=>ev(x*q))}
+  if(record)[W,H]=mxOutDim();
   const cv=record?document.createElement('canvas'):$('#mxCv');if(record){cv.width=W;cv.height=H}
   const g=cv.getContext('2d',{alpha:false,desynchronized:true});g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
-  const fps=record?(+$('#mxFps').value||30):30;
+  const fps=record?mxFps():30;
   const plan=MX.plan,M=MX.media,total=plan.reduce((a,s)=>a+s.d,0);
   const starts=[];plan.reduce((a,s,i)=>(starts[i]=a,a+s.d),0);
-  const mode=$('#mxAud').value;let rec,chunks=[],iv,stopped,mime='',bsrc=null,wl=null,rafId=0;try{wl=await navigator.wakeLock.request('screen')}catch{}
+  const mode=$('#mxAud').value;let vbr=0,rec,chunks=[],iv,stopped,mime='',bsrc=null,wl=null,rafId=0;try{wl=await navigator.wakeLock.request('screen')}catch{}
   const els=new Set(M.filter(m=>m.type==='v').map(m=>m.el));els.forEach(e=>{e.preload='auto'});
   try{
     mxSet(record?'Gravando o clipe… mantenha esta tela aberta.':'Pré-visualizando…');$('#mxRen').disabled=$('#mxPrev').disabled=$('#mxBuild').disabled=true;
@@ -1397,7 +1415,7 @@ async function mxRun(record){
       const stream=cv.captureStream(fps);
       if(mode!=='none'&&MX.dest)MX.dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
       mime=[...(W*H>2.2e6?['video/mp4;codecs=avc1.640033,mp4a.40.2']:[]),'video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1.4D4028,mp4a.40.2','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
-      const vbr=Math.round(clamp(W*H*fps*.2,4e6,50e6));
+      vbr=mxBitrate(W,H,fps);
       rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:vbr,audioBitsPerSecond:192000}:{videoBitsPerSecond:vbr});
       rec.ondataavailable=e=>e.data&&e.data.size&&chunks.push(e.data);stopped=new Promise(r=>rec.onstop=r);
     }
@@ -1445,7 +1463,7 @@ async function mxRun(record){
       $('#mxDl').onclick=()=>download(MX.result.blob,MX.result.name);
       $('#mxSh').onclick=async()=>{try{const f=new File([MX.result.blob],MX.result.name,{type:MX.result.blob.type});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else download(MX.result.blob,MX.result.name)}catch{}};
       if(blob.size<2000)throw new Error('O aparelho não conseguiu gravar nessa resolução — escolha Full HD');
-      download(blob,name);mxSet(`Clipe renderizado em ${W}×${H}.`);
+      download(blob,name);mxSet(`Clipe renderizado em ${W}×${H} · ${fps} fps · ~${(vbr/1e6).toFixed(0)} Mbps.`);
     }else mxSet(MX.stop?'Interrompido.':'Fim da pré-visualização.');
   }catch(err){mxSet('');toast('Erro: '+err.message,'bad')}
   finally{cancelAnimationFrame(rafId);try{bsrc&&bsrc.stop()}catch{}try{wl&&wl.release()}catch{}try{els.forEach(e=>e.pause())}catch{}

@@ -196,7 +196,7 @@ details[open]>summary{color:var(--ac)}
         <div><label>Duração final</label><select id="mxTot"><option value="0" selected>Igual à inspiração</option><option value="15">15 s</option><option value="30">30 s</option><option value="45">45 s</option><option value="60">60 s</option></select></div>
         <div><label>Áudio</label><select id="mxAud"><option value="ref">Da inspiração</option><option value="music">Minha música</option><option value="clips">Dos vídeos do cliente</option><option value="none">Sem áudio</option></select></div>
         <div><label>Transição</label><select id="mxTr"><option value="auto" selected>Igual à inspiração</option><option value="cut">Corte seco</option><option value="fade">Suave (fade)</option><option value="zoom">Zoom nas batidas</option></select></div>
-        <div><label>Qualidade</label><select id="mxQ"><option value="0.75">Leve (540p, mais rápido)</option><option value="1" selected>Alta (720p)</option><option value="1.5">Full HD (1080p, máxima qualidade)</option></select></div>
+        <div><label>Qualidade</label><select id="mxQ"><option value="0.75">Leve (540p, mais rápido)</option><option value="1">Alta (720p)</option><option value="1.5">Full HD (1080p)</option><option value="orig" selected>Original (mantém a resolução dos arquivos)</option></select></div>
         <div><label>Fluidez</label><select id="mxFps"><option value="30" selected>30 quadros/s (padrão)</option><option value="60">60 quadros/s (suave, mais pesado)</option></select></div>
         <div><label>Enquadramento</label><select id="mxFit"><option value="fill" selected>Preencher a tela</option><option value="fit">Mostrar inteiro (fundo desfocado)</option></select></div>
       </div>
@@ -281,6 +281,7 @@ details[open]>summary{color:var(--ac)}
         <details style="margin-top:12px"><summary>⚙ Mais opções</summary>
           <label>Marca d'água / @ do canal</label>
           <input id="wm" placeholder="@meucanal">
+          <label style="display:flex;gap:8px;align-items:center;color:var(--tx);font-size:14px"><input type="checkbox" id="exOrig" checked style="width:auto"> Exportar na resolução original do vídeo (sem reduzir)</label>
           <div class="row" style="margin-top:10px;flex-wrap:wrap">
             <button id="bJson" class="ghost">⬇ Lista (.json)</button>
             <button id="bTxt" class="ghost">⬇ Roteiro (.txt)</button>
@@ -324,6 +325,10 @@ function copy(t){if(navigator.clipboard)navigator.clipboard.writeText(t).then(()
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 const safeName=s=>String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w\-]+/g,'_').slice(0,50)||'clipe';
 const DIM={'9:16':[720,1280],'1:1':[720,720],'4:5':[720,900],'16:9':[1280,720]};
+/* resolução de saída que mantém os pixels originais (sem reduzir): recorte nativo do formato, até 4K */
+function origDim(fmt,w,h,fit){const [bw,bh]=DIM[fmt],a=bw/bh;w=w||bw;h=h||bh;
+  let W=fit?Math.max(w,a*h):Math.min(w,a*h);W=Math.max(W,bw*.5);let H=W/a;
+  const k=Math.min(1,3840/Math.max(W,H));W*=k;H*=k;return[Math.round(W/2)*2,Math.round(H/2)*2]}
 
 /* ============ estado ============ */
 const S={kind:null,id:null,key:null,title:'',dur:0,scenes:[],score:[],moments:[],clips:[],inT:null,outT:null,sel:null,previewEnd:null,canProcess:true,file:null,url:null,cancel:false,analyzing:false};
@@ -718,11 +723,11 @@ async function renderClip(c,card){
   const prog=card.querySelector('.prog'),bar=prog.firstElementChild;prog.hidden=false;bar.style.width='0';
   let iv;
   try{
-    const [W,H]=DIM[c.fmt];const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+    const [W,H]=$('#exOrig').checked&&vid.videoWidth?origDim(c.fmt,vid.videoWidth,vid.videoHeight,c.mode==='fit'):DIM[c.fmt];const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
     ensureAudio();await actx.resume();try{asrc.disconnect(actx.destination)}catch{}
     const stream=cv.captureStream(30);adest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
     const mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
-    const rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:5e6}:{});
+    const rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:Math.round(clamp(W*H*30*.2,5e6,40e6))}:{});
     const chunks=[];rec.ondataavailable=e=>e.data&&e.data.size&&chunks.push(e.data);
     const stopped=new Promise(r=>rec.onstop=r);
     vid.pause();vid.playbackRate=1;await seekTo(vid,c.start);drawFrame(g,W,H,c);
@@ -1121,7 +1126,7 @@ function mxStepDown(el,w,h,tw,th){
   while(cw/2>=tw&&ch/2>=th){const c=document.createElement('canvas');c.width=Math.round(cw/2);c.height=Math.round(ch/2);const g=c.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(src,0,0,c.width,c.height);src=c;cw=c.width;ch=c.height}
   return{src,w:cw,h:ch}}
 function mxBake(m,W0,H0,fit,G){ // foto: calculada 1x, em 1,25x para o zoom continuar nítido
-  const K=1.25,W=Math.round(W0*K),H=Math.round(H0*K);
+  const K=W0*H0>2.6e6?1:1.25,W=Math.round(W0*K),H=Math.round(H0*K);
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';const w=m.w||1,h=m.h||1;
   g.fillStyle='#000';g.fillRect(0,0,W,H);
   if(fit)mxBg(g,m.el,w,h,W,H);
@@ -1138,7 +1143,7 @@ function mxDraw(g,W,H,shot,local,idx,prevSnap){
   const w=m.w||1,h=m.h||1,G=mxGradeOf(m);
   if(m.type==='i'){
     const key=[W,H,fit,G?[G.br,G.ct,G.sa,G.tint,G.ta].join():''].join('|');
-    if(!m._bk||m._bk.key!==key)m._bk={key,cv:mxBake(m,W,H,fit,G)};
+    if(!m._bk||m._bk.key!==key){m._bk={key,cv:mxBake(m,W,H,fit,G)};const lr=MX.lru||(MX.lru=[]);const ix=lr.indexOf(m);if(ix>=0)lr.splice(ix,1);lr.push(m);while(lr.length>4){const o=lr.shift();if(o!==m)o._bk=null}}
     g.fillStyle='#000';g.fillRect(0,0,W,H);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(m._bk.cv,(W-W*z)/2,(H-H*z)/2,W*z,H*z);
   }else{
     g.fillStyle='#000';g.fillRect(0,0,W,H);
@@ -1171,7 +1176,11 @@ async function mxRun(record){
   if(!MX.plan.length&&!mxMakePlan(false))return;
   if(record&&!window.MediaRecorder)return toast('Seu navegador não suporta gravação de vídeo','bad');
   MX.running=true;MX.stop=false;$('#mxOut').innerHTML='';
-  const q=+$('#mxQ').value||1,ev=x=>Math.round(x/2)*2;const [W,H]=record?DIM[$('#mxFmt').value].map(x=>ev(x*q)):[$('#mxCv').width,$('#mxCv').height];
+  const qv=$('#mxQ').value,q=qv==='orig'?1:(+qv||1),ev=x=>Math.round(x/2)*2;
+  let [W,H]=[$('#mxCv').width,$('#mxCv').height];
+  if(record){const fm=$('#mxFmt').value,fitm=$('#mxFit').value==='fit';
+    if(qv==='orig'&&MX.media.length){let best=null;MX.media.forEach(m=>{const d=origDim(fm,m.w,m.h,fitm);if(!best||d[0]*d[1]>best[0]*best[1])best=d});[W,H]=best}
+    else[W,H]=DIM[fm].map(x=>ev(x*q))}
   const cv=record?document.createElement('canvas'):$('#mxCv');if(record){cv.width=W;cv.height=H}
   const g=cv.getContext('2d',{alpha:false,desynchronized:true});g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   const fps=record?(+$('#mxFps').value||30):30;
@@ -1201,8 +1210,8 @@ async function mxRun(record){
     if(record){
       const stream=cv.captureStream(fps);
       if(mode!=='none'&&MX.dest)MX.dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
-      mime=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1.4D4028,mp4a.40.2','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
-      const vbr=Math.round(clamp(W*H*fps*.2,4e6,24e6));
+      mime=[...(W*H>2.2e6?['video/mp4;codecs=avc1.640033,mp4a.40.2']:[]),'video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1.4D4028,mp4a.40.2','video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+      const vbr=Math.round(clamp(W*H*fps*.2,4e6,50e6));
       rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:vbr,audioBitsPerSecond:192000}:{videoBitsPerSecond:vbr});
       rec.ondataavailable=e=>e.data&&e.data.size&&chunks.push(e.data);stopped=new Promise(r=>rec.onstop=r);
     }
@@ -1247,7 +1256,8 @@ async function mxRun(record){
       $('#mxOut').innerHTML=`<div class="card" style="margin-top:10px;background:var(--card2)"><b>Clipe pronto ✅</b><video src="${MX.result.url}" controls playsinline style="width:100%;max-height:60vh;margin-top:8px;border-radius:10px;background:#000"></video><div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="pri" id="mxDl" style="flex:1">⬇ Baixar</button><button class="ghost" id="mxSh">📤 Compartilhar</button></div></div>`;
       $('#mxDl').onclick=()=>download(MX.result.blob,MX.result.name);
       $('#mxSh').onclick=async()=>{try{const f=new File([MX.result.blob],MX.result.name,{type:MX.result.blob.type});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else download(MX.result.blob,MX.result.name)}catch{}};
-      download(blob,name);mxSet('Clipe renderizado!');
+      if(blob.size<2000)throw new Error('O aparelho não conseguiu gravar nessa resolução — escolha Full HD');
+      download(blob,name);mxSet(`Clipe renderizado em ${W}×${H}.`);
     }else mxSet(MX.stop?'Interrompido.':'Fim da pré-visualização.');
   }catch(err){mxSet('');toast('Erro: '+err.message,'bad')}
   finally{cancelAnimationFrame(rafId);try{bsrc&&bsrc.stop()}catch{}try{wl&&wl.release()}catch{}try{els.forEach(e=>e.pause())}catch{}

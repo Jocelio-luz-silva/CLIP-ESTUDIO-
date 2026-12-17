@@ -105,6 +105,19 @@ dialog::backdrop{background:#000a}
 summary{cursor:pointer;color:var(--mut);font-size:13px;padding:4px 0}
 details[open]>summary{color:var(--ac)}
 [hidden]{display:none!important}
+/* ===== criar com inspiração ===== */
+.mxs{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px;background:var(--card2)}
+.mxs>b{display:block;margin-bottom:6px}
+.mxgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:10px}
+.mxi{position:relative;border-radius:10px;overflow:hidden;background:#0e1430;border:1px solid var(--line);aspect-ratio:9/12}
+.mxi img{width:100%;height:100%;object-fit:cover;display:block}
+.mxi .tg{position:absolute;left:4px;top:4px;background:#000a;border-radius:6px;font-size:10px;padding:1px 5px}
+.mxi .ct{position:absolute;left:0;right:0;bottom:0;display:flex;background:#000b}
+.mxi .ct button{flex:1;padding:5px 0;border-radius:0;background:transparent;font-size:13px}
+.mxplan{display:flex;gap:6px;overflow-x:auto;padding:8px 0}
+.mxplan .sh{flex:0 0 auto;width:64px;text-align:center;font-size:10px;color:var(--mut)}
+.mxplan .sh img{width:64px;height:90px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
+#mxCv{max-width:100%;max-height:60vh;border-radius:10px;background:#000}
 </style>
 </head>
 <body>
@@ -117,6 +130,7 @@ details[open]>summary{color:var(--ac)}
 <main>
   <!-- 1. FONTE -->
   <section class="card" id="srcCard">
+    <button id="bMix" class="pri" style="width:100%;margin-bottom:12px;padding:12px">🎬 Criar clipe com inspiração<br><small style="color:#fff;opacity:.85">Use um vídeo de referência + vídeos e fotos do cliente</small></button>
     <h3>Escolha o vídeo</h3>
     <div class="tabs" id="srcTabs">
       <button data-t="yt" class="on">YouTube</button>
@@ -152,6 +166,56 @@ details[open]>summary{color:var(--ac)}
     <input id="vFilter" placeholder="🔎 Filtrar vídeos carregados…">
     <div class="vgrid" id="vgrid"></div>
     <div class="row" style="margin-top:12px;justify-content:center"><button id="moreV" class="ghost" hidden>Carregar mais vídeos</button></div>
+  </section>
+
+  <!-- CRIAR COM INSPIRAÇÃO -->
+  <section class="card" id="mxCard" hidden>
+    <div class="row" style="justify-content:space-between"><h3 style="margin:0">🎬 Criar clipe com inspiração</h3><button class="ghost" id="mxBack">← Voltar</button></div>
+    <p class="mut" style="margin:6px 0 0">Escolha um vídeo de inspiração, junte os vídeos e fotos do cliente e o app monta um clipe novo com o mesmo ritmo de cortes.</p>
+
+    <div class="mxs"><b>1 · Vídeo de inspiração</b>
+      <label class="drop" for="mxRefIn" style="padding:18px">🎞 Escolher o vídeo de inspiração<br><small>Só o ritmo e o áudio são usados — as imagens são as do cliente</small></label>
+      <input type="file" id="mxRefIn" accept="video/*" hidden>
+      <div class="note" id="mxRefInfo" hidden></div>
+      <details style="margin-top:8px"><summary>Sem vídeo de inspiração? Escolha o ritmo</summary>
+        <label>Ritmo dos cortes</label>
+        <select id="mxPace"><option value="1.2">Rápido (≈1 s por cena)</option><option value="2.5" selected>Médio (≈2,5 s)</option><option value="4">Calmo (≈4 s)</option></select>
+      </details>
+      <small class="mut">Vídeo do YouTube/TikTok/Instagram? Salve o arquivo no celular e escolha aqui. Use só conteúdo que você pode usar.</small>
+    </div>
+
+    <div class="mxs"><b>2 · Vídeos e fotos do cliente <span class="mut" id="mxCnt"></span></b>
+      <label class="drop" for="mxMedIn" style="padding:18px">＋ Adicionar vídeos e fotos</label>
+      <input type="file" id="mxMedIn" accept="video/*,image/*" multiple hidden>
+      <div class="mxgrid" id="mxMedia"></div>
+    </div>
+
+    <div class="mxs"><b>3 · Ajustes</b>
+      <div class="row2">
+        <div><label>Formato</label><select id="mxFmt"><option>9:16</option><option>1:1</option><option>4:5</option><option>16:9</option></select></div>
+        <div><label>Duração final</label><select id="mxTot"><option value="0" selected>Igual à inspiração</option><option value="15">15 s</option><option value="30">30 s</option><option value="45">45 s</option><option value="60">60 s</option></select></div>
+        <div><label>Áudio</label><select id="mxAud"><option value="ref">Da inspiração</option><option value="music">Minha música</option><option value="clips">Dos vídeos do cliente</option><option value="none">Sem áudio</option></select></div>
+        <div><label>Transição</label><select id="mxTr"><option value="cut">Corte seco</option><option value="fade" selected>Suave (fade)</option><option value="zoom">Zoom nas batidas</option></select></div>
+        <div><label>Enquadramento</label><select id="mxFit"><option value="fill" selected>Preencher a tela</option><option value="fit">Mostrar inteiro (fundo desfocado)</option></select></div>
+      </div>
+      <label>Texto na tela (opcional)</label><input id="mxCap" placeholder="Ex.: Promoção de verão">
+      <label>Música do cliente (opcional)</label><input type="file" id="mxMusic" accept="audio/*">
+      <label style="display:flex;gap:8px;align-items:center;color:var(--tx);font-size:14px"><input type="checkbox" id="mxKb" checked style="width:auto"> Movimento suave nas fotos (zoom)</label>
+      <small class="mut">A marca d'água usa o campo "@ do canal" de Mais opções do editor.</small>
+      <input id="mxWm" placeholder="Marca d'água / @ (opcional)" style="margin-top:6px">
+    </div>
+
+    <div class="row" style="margin-top:12px"><button class="pri" id="mxBuild" style="flex:1">✨ Montar clipe</button></div>
+    <div id="mxPlan"></div>
+    <div class="pvbox" id="mxPvBox" hidden><canvas id="mxCv" width="360" height="640"></canvas></div>
+    <div class="row" id="mxAct" style="flex-wrap:wrap;margin-top:6px" hidden>
+      <button class="ghost" id="mxPrev">▶ Pré-visualizar</button>
+      <button class="ghost" id="mxShuf">🔀 Embaralhar</button>
+      <button class="pri" id="mxRen" style="flex:1">⬇ Gerar vídeo</button>
+    </div>
+    <div class="prog" id="mxProg" hidden><i></i></div>
+    <div id="mxMsg" class="mut" style="margin-top:6px"></div>
+    <div id="mxOut"></div>
   </section>
 
   <!-- EDITOR -->
@@ -913,6 +977,225 @@ if(/iphone|ipad|ipod/i.test(navigator.userAgent)&&!navigator.standalone)$('#bIns
   const m=t.match(/https?:\/\/\S+/);
   if(m){try{history.replaceState(null,'',location.pathname)}catch{}$('#chIn').value=m[0];setTimeout(()=>go(m[0]),400)}
 })();
+
+/* ============ CRIAR CLIPE COM INSPIRAÇÃO ============ */
+const MX={ref:null,media:[],plan:[],pace:2.5,running:false,stop:false,actx:null,out:null,dest:null,music:null,result:null};
+const mxSet=t=>{$('#mxMsg').textContent=t||''};
+const mxProg=p=>{const pr=$('#mxProg');if(p==null){pr.hidden=true;return}pr.hidden=false;pr.firstElementChild.style.width=Math.round(clamp(p,0,1)*100)+'%'};
+$('#bMix').onclick=()=>{MX.back={src:!$('#srcCard').hidden,ch:!$('#chCard').hidden,ed:!$('#edCard').hidden};
+  ['#srcCard','#chCard','#edCard'].forEach(s=>$(s).hidden=true);$('#fab').hidden=true;$('#mxCard').hidden=false;scrollTo(0,0)};
+$('#mxBack').onclick=()=>{if(MX.running)MX.stop=true;$('#mxCard').hidden=true;const b=MX.back||{src:true};$('#srcCard').hidden=!b.src;$('#chCard').hidden=!b.ch;$('#edCard').hidden=!b.ed;if(b.ed&&S.clips&&S.clips.length)$('#fab').hidden=false};
+
+/* --- inspiração: detecta o ritmo dos cortes --- */
+$('#mxRefIn').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    if(MX.ref&&MX.ref.url)URL.revokeObjectURL(MX.ref.url);
+    mxSet('Analisando o ritmo da inspiração…');mxProg(0);
+    const url=URL.createObjectURL(f);const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=url;
+    await new Promise((res,rej)=>{v.onloadeddata=res;v.onerror=()=>rej(new Error('Não consegui abrir este vídeo'));setTimeout(()=>rej(new Error('Tempo esgotado ao abrir o vídeo')),25000)});
+    const dur=v.duration;if(!isFinite(dur)||dur<1)throw new Error('Vídeo curto ou inválido');
+    const lim=Math.min(dur,90),stp=.35,n=Math.floor(lim/stp);
+    const cv=document.createElement('canvas');cv.width=48;cv.height=27;const g=cv.getContext('2d',{willReadFrequently:true});
+    const hs=[];
+    for(let i=0;i<n;i++){
+      await seekTo(v,clamp(i*stp+.05,.02,dur-.05));g.drawImage(v,0,0,48,27);const d=g.getImageData(0,0,48,27).data;
+      const h=new Float32Array(48);for(let p=0;p<d.length;p+=4){h[d[p]>>4]++;h[16+(d[p+1]>>4)]++;h[32+(d[p+2]>>4)]++}hs.push(h);
+      if(i%4===0)mxProg(i/n);
+    }
+    const df=[0];for(let i=1;i<n;i++){let s=0;for(let k=0;k<48;k++)s+=Math.abs(hs[i][k]-hs[i-1][k]);df.push(s/(1296*3*2))}
+    const mean=df.reduce((a,b)=>a+b,0)/n,sd=Math.sqrt(df.reduce((a,b)=>a+(b-mean)**2,0)/n);
+    const th=Math.max(.2,mean+2*sd);const cuts=[0];
+    for(let i=1;i<n;i++)if(df[i]>th&&df[i]>=df[i-1]&&df[i]>=(df[i+1]||0)){const t=i*stp;if(t-cuts[cuts.length-1]>=.6)cuts.push(t)}
+    cuts.push(lim);
+    let shots=[];for(let i=0;i<cuts.length-1;i++)shots.push(+(cuts[i+1]-cuts[i]).toFixed(2));
+    let auto=false;
+    if(shots.length<3){auto=true;const p=+$('#mxPace').value;shots=[];for(let t=0;t<lim;t+=p)shots.push(+Math.min(p,lim-t).toFixed(2))}
+    v.currentTime=0;v.loop=true;
+    MX.ref={url,el:v,dur,lim,shots,auto,name:f.name};
+    const avg=shots.reduce((a,b)=>a+b,0)/shots.length,ar=v.videoWidth/v.videoHeight;
+    $('#mxFmt').value=ar<.8?'9:16':ar>1.3?'16:9':'1:1';
+    const info=$('#mxRefInfo');info.hidden=false;
+    info.innerHTML=`<b>${esc(f.name)}</b><br>${auto?'Poucos cortes detectados — usei o ritmo escolhido.':shots.length+' cenas'} · média de ${avg.toFixed(1).replace('.',',')} s por cena · ${fmt(lim)} analisados`;
+    mxProg();mxSet('Ritmo da inspiração pronto.');
+  }catch(err){mxProg();mxSet('');toast('Inspiração: '+err.message,'bad')}
+};
+
+/* --- mídias do cliente --- */
+function mxThumbFrom(src,w,h){const c=document.createElement('canvas');c.width=90;c.height=120;const g=c.getContext('2d');
+  const s=Math.max(90/w,120/h);g.drawImage(src,(90-w*s)/2,(120-h*s)/2,w*s,h*s);return c.toDataURL('image/jpeg',.6)}
+$('#mxMedIn').onchange=async e=>{
+  const files=[...e.target.files];e.target.value='';if(!files.length)return;
+  for(const f of files){
+    if(MX.media.length>=24){toast('Limite de 24 arquivos','bad');break}
+    try{
+      const url=URL.createObjectURL(f);let it;
+      if(f.type.startsWith('image/')||/\.(jpe?g|png|webp|gif|heic)$/i.test(f.name)){
+        const im=new Image();im.src=url;await new Promise((res,rej)=>{im.onload=res;im.onerror=()=>rej(new Error('imagem inválida'))});
+        it={id:uid(),type:'i',name:f.name,url,el:im,w:im.naturalWidth,h:im.naturalHeight,dur:0};it.thumb=mxThumbFrom(im,it.w,it.h);
+      }else{
+        const v=document.createElement('video');v.playsInline=true;v.preload='auto';v.src=url;
+        await new Promise((res,rej)=>{v.onloadeddata=res;v.onerror=()=>rej(new Error('vídeo inválido'));setTimeout(()=>rej(new Error('tempo esgotado')),25000)});
+        await seekTo(v,Math.min(.3,v.duration/2||0));
+        it={id:uid(),type:'v',name:f.name,url,el:v,w:v.videoWidth,h:v.videoHeight,dur:v.duration||1,used:0};it.thumb=mxThumbFrom(v,it.w,it.h);
+      }
+      MX.media.push(it);mxRenderMedia();
+    }catch(err){toast(f.name+': '+err.message,'bad')}
+  }
+};
+function mxRenderMedia(){
+  $('#mxMedia').innerHTML=MX.media.map((m,i)=>`<div class="mxi" data-i="${i}"><img src="${m.thumb}" alt=""><span class="tg">${m.type==='v'?'🎬 '+fmt(m.dur):'🖼'}</span><div class="ct"><button data-a="l">◀</button><button data-a="d">✕</button><button data-a="r">▶</button></div></div>`).join('');
+  $('#mxCnt').textContent=MX.media.length?`(${MX.media.length})`:'';
+}
+$('#mxMedia').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.closest('.mxi').dataset.i,a=b.dataset.a,M=MX.media;
+  if(a==='d'){URL.revokeObjectURL(M[i].url);M.splice(i,1)}
+  else if(a==='l'&&i>0)[M[i-1],M[i]]=[M[i],M[i-1]];
+  else if(a==='r'&&i<M.length-1)[M[i+1],M[i]]=[M[i],M[i+1]];
+  mxRenderMedia()};
+$('#mxMusic').onchange=e=>{const f=e.target.files[0];if(!f)return;
+  if(MX.music&&MX.music.url)URL.revokeObjectURL(MX.music.url);
+  const url=URL.createObjectURL(f);const a=new Audio();a.preload='auto';a.src=url;a.loop=true;MX.music={url,el:a};$('#mxAud').value='music';toast('Música adicionada')};
+
+/* --- roteiro (plano de cenas) --- */
+function mxMakePlan(shuffle){
+  const M=MX.media;if(!M.length)return toast('Adicione ao menos 1 vídeo ou foto do cliente','bad'),false;
+  let base=MX.ref?MX.ref.shots.slice():null;
+  if(!base){const p=+$('#mxPace').value;base=[];const T=+$('#mxTot').value||30;for(let t=0;t<T;t+=p)base.push(+Math.min(p,T-t).toFixed(2))}
+  const target=+$('#mxTot').value;let shots=[];
+  if(target>0){let t=0,i=0;while(t<target-.05){const d=Math.min(base[i%base.length],target-t);shots.push(d);t+=d;i++}}
+  else{shots=base.slice();const med=[...base].sort((a,b)=>a-b)[base.length>>1]||2.5;while(shots.length<M.length)shots.push(med)}
+  shots=shots.map(d=>Math.max(.5,d));
+  let order=M.map((_,i)=>i);if(shuffle)order.sort(()=>Math.random()-.5);
+  M.forEach(m=>m.used=0);
+  MX.plan=shots.map((d,k)=>{const mi=order[k%order.length],m=M[mi];let off=0;
+    if(m.type==='v'){const room=Math.max(0,m.dur-d);off=m.used>room?0:m.used;m.used=off+d*0.9}
+    return{m:mi,d,off}});
+  const tot=MX.plan.reduce((a,s)=>a+s.d,0);
+  $('#mxPlan').innerHTML=`<div class="mut" style="margin-top:10px">${MX.plan.length} cenas · ${tot.toFixed(1).replace('.',',')} s</div><div class="mxplan">${MX.plan.map(s=>`<div class="sh"><img src="${M[s.m].thumb}" alt="">${s.d.toFixed(1).replace('.',',')}s</div>`).join('')}</div>`;
+  $('#mxAct').hidden=false;$('#mxPvBox').hidden=false;mxFrameSize();mxDrawStill();return true;
+}
+function mxFrameSize(){const [W,H]=DIM[$('#mxFmt').value];const cv=$('#mxCv');const k=Math.min(360/W,640/H);cv.width=Math.round(W*k);cv.height=Math.round(H*k)}
+function mxDrawStill(){const cv=$('#mxCv'),g=cv.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);if(MX.plan[0])mxDraw(g,cv.width,cv.height,MX.plan[0],0,0)}
+$('#mxBuild').onclick=()=>{mxMakePlan(false)};
+$('#mxShuf').onclick=()=>{mxMakePlan(true)};
+$('#mxFmt').onchange=()=>{if(MX.plan.length){mxFrameSize();mxDrawStill()}};
+
+/* --- desenho de um quadro --- */
+function mxDraw(g,W,H,shot,local,idx,prevSnap){
+  const m=MX.media[shot.m],el=m.el,fit=$('#mxFit').value==='fit',tr=$('#mxTr').value;
+  let z=1;
+  if(m.type==='i'&&$('#mxKb').checked)z=1+.1*clamp(local/shot.d,0,1)*(idx%2?-1:1)+(idx%2?.1:0);
+  if(tr==='zoom')z*=1+.12*Math.max(0,1-local/.3);
+  const w=m.w||1,h=m.h||1;
+  g.save();g.fillStyle='#000';g.fillRect(0,0,W,H);
+  if(fit){try{g.filter='blur(22px)'}catch{}const s=Math.max(W/w,H/h)*1.15;g.drawImage(el,(W-w*s)/2,(H-h*s)/2,w*s,h*s);g.filter='none';
+    g.fillStyle='#0006';g.fillRect(0,0,W,H);
+    const s2=Math.min(W/w,H/h)*z;g.drawImage(el,(W-w*s2)/2,(H-h*s2)/2,w*s2,h*s2)}
+  else{const s=Math.max(W/w,H/h)*z;g.drawImage(el,(W-w*s)/2,(H-h*s)/2,w*s,h*s)}
+  g.restore();
+  if(tr==='fade'&&prevSnap&&local<.3){g.save();g.globalAlpha=1-local/.3;g.drawImage(prevSnap,0,0,W,H);g.restore()}
+  const cap=$('#mxCap').value.trim();
+  if(cap){g.save();const fs=Math.round(W*.065);g.font=`800 ${fs}px system-ui,sans-serif`;g.textAlign='center';g.textBaseline='middle';
+    const lines=[];let l='';for(const wd of cap.split(/\s+/)){const t=l?l+' '+wd:wd;if(g.measureText(t).width>W*.86&&l){lines.push(l);l=wd}else l=t}if(l)lines.push(l);
+    const y0=H*.78-(lines.length-1)*fs*.6;g.lineWidth=fs*.22;g.lineJoin='round';g.strokeStyle='#000c';g.fillStyle='#fff';
+    lines.forEach((t,i)=>{g.strokeText(t,W/2,y0+i*fs*1.2);g.fillText(t,W/2,y0+i*fs*1.2)});g.restore()}
+  const wm=$('#mxWm').value.trim()||$('#wm').value.trim();
+  if(wm){g.save();g.font=`700 ${Math.round(W*.04)}px system-ui,sans-serif`;g.textAlign='right';g.fillStyle='#ffffffcc';g.shadowColor='#000';g.shadowBlur=6;g.fillText(wm,W-W*.04,H*.05+W*.02);g.restore()}
+}
+
+/* --- áudio --- */
+function mxCtx(){if(!MX.actx){MX.actx=new(window.AudioContext||window.webkitAudioContext)();MX.out=MX.actx.createGain();MX.dest=MX.actx.createMediaStreamDestination()}}
+function mxNode(el){
+  mxCtx();
+  if(!el._mxg){const s=MX.actx.createMediaElementSource(el);const g=MX.actx.createGain();g.gain.value=0;s.connect(g);g.connect(MX.out);el._mxg=g}
+  return el._mxg;
+}
+
+/* --- execução (pré-visualização ou gravação) --- */
+async function mxRun(record){
+  if(MX.running)return toast('Aguarde terminar');
+  if(!MX.plan.length&&!mxMakePlan(false))return;
+  if(record&&!window.MediaRecorder)return toast('Seu navegador não suporta gravação de vídeo','bad');
+  MX.running=true;MX.stop=false;$('#mxOut').innerHTML='';
+  const [W,H]=record?DIM[$('#mxFmt').value]:[$('#mxCv').width,$('#mxCv').height];
+  const cv=record?document.createElement('canvas'):$('#mxCv');if(record){cv.width=W;cv.height=H}
+  const g=cv.getContext('2d');
+  const plan=MX.plan,M=MX.media,total=plan.reduce((a,s)=>a+s.d,0);
+  const starts=[];plan.reduce((a,s,i)=>(starts[i]=a,a+s.d),0);
+  const mode=$('#mxAud').value;let rec,chunks=[],iv,stopped,mime='';
+  const els=new Set(M.filter(m=>m.type==='v').map(m=>m.el));
+  try{
+    mxSet(record?'Gravando o clipe… mantenha esta tela aberta.':'Pré-visualizando…');$('#mxRen').disabled=$('#mxPrev').disabled=$('#mxBuild').disabled=true;
+    // áudio
+    let refEl=null;
+    if(mode!=='none'){
+      mxCtx();
+      const srcEls=[...els];if(MX.ref)srcEls.push(MX.ref.el);if(MX.music)srcEls.push(MX.music.el);
+      srcEls.forEach(e=>{try{mxNode(e).gain.value=0}catch{}});
+      await MX.actx.resume();
+      try{MX.out.disconnect()}catch{}
+      MX.out.connect(record?MX.dest:MX.actx.destination);
+      MX.out.gain.cancelScheduledValues(0);MX.out.gain.value=1;
+      if(mode==='ref'&&MX.ref){refEl=MX.ref.el;mxNode(refEl).gain.value=1}
+      else if(mode==='music'&&MX.music){refEl=MX.music.el;mxNode(refEl).gain.value=1}
+      else if(mode==='ref'||mode==='music')toast(mode==='ref'?'Sem vídeo de inspiração: clipe sem áudio':'Sem música escolhida: clipe sem áudio');
+    }
+    // gravação
+    if(record){
+      const stream=cv.captureStream(30);
+      if(mode!=='none'&&MX.dest)MX.dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+      mime=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+      rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:5e6}:{});
+      rec.ondataavailable=e=>e.data&&e.data.size&&chunks.push(e.data);stopped=new Promise(r=>rec.onstop=r);
+    }
+    // prepara a 1ª cena
+    const prep=async s=>{const m=M[s.m];if(m.type==='v'){m.el.pause();await seekTo(m.el,Math.min(s.off,Math.max(0,m.dur-.1)))}};
+    await prep(plan[0]);
+    const snap=document.createElement('canvas');snap.width=W;snap.height=H;const sg=snap.getContext('2d');
+    let cur=-1,prepared=-1,hasSnap=false;
+    if(refEl){try{refEl.pause();refEl.currentTime=0;refEl.volume=1}catch{}}
+    if(record){rec.start(500)}
+    if(refEl)try{await refEl.play()}catch{}
+    const t0=performance.now();
+    await new Promise(res=>{iv=setInterval(()=>{
+      const t=(performance.now()-t0)/1000;
+      if(MX.stop||t>=total){res();return}
+      let i=cur<0?0:cur;while(i<plan.length-1&&t>=starts[i+1])i++;
+      if(i!==cur){
+        if(cur>=0){sg.drawImage(cv,0,0,W,H);hasSnap=true;const pm=M[plan[cur].m];if(pm.type==='v'&&pm.el!==M[plan[i].m].el)pm.el.pause()}
+        cur=i;const m=M[plan[i].m];
+        if(m.type==='v'){if(prepared!==i&&els.has(m.el)){try{m.el.currentTime=Math.min(plan[i].off,Math.max(0,m.dur-.1))}catch{}}
+          if(mode==='clips'){els.forEach(e=>{try{mxNode(e).gain.value=e===m.el?1:0}catch{}})}
+          m.el.play().catch(()=>{})}
+        else if(mode==='clips'){els.forEach(e=>{try{mxNode(e).gain.value=0}catch{}})}
+      }
+      // pré-posiciona a próxima cena de vídeo
+      const nx=cur+1;
+      if(nx<plan.length&&prepared!==nx&&t>=starts[nx]-.7){prepared=nx;const nm=M[plan[nx].m];
+        if(nm.type==='v'&&nm.el!==M[plan[cur].m].el){nm.el.pause();try{nm.el.currentTime=Math.min(plan[nx].off,Math.max(0,nm.dur-.1))}catch{}}}
+      if(mode!=='none'&&MX.out&&t>total-.6)MX.out.gain.value=clamp((total-t)/.6,0,1);
+      mxDraw(g,W,H,plan[cur],t-starts[cur],cur,hasSnap?snap:null);
+      mxProg(t/total);
+    },33)});
+    clearInterval(iv);
+    els.forEach(e=>e.pause());if(refEl)refEl.pause();
+    if(record){rec.stop();await stopped;
+      const type=rec.mimeType||mime||'video/webm',ext=type.includes('mp4')?'.mp4':'.webm';
+      const blob=new Blob(chunks,{type}),name='clipe_inspiracao_'+$('#mxFmt').value.replace(':','x')+ext;
+      if(MX.result)URL.revokeObjectURL(MX.result.url);
+      MX.result={blob,name,url:URL.createObjectURL(blob)};
+      $('#mxOut').innerHTML=`<div class="card" style="margin-top:10px;background:var(--card2)"><b>Clipe pronto ✅</b><video src="${MX.result.url}" controls playsinline style="width:100%;max-height:60vh;margin-top:8px;border-radius:10px;background:#000"></video><div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="pri" id="mxDl" style="flex:1">⬇ Baixar</button><button class="ghost" id="mxSh">📤 Compartilhar</button></div></div>`;
+      $('#mxDl').onclick=()=>download(MX.result.blob,MX.result.name);
+      $('#mxSh').onclick=async()=>{try{const f=new File([MX.result.blob],MX.result.name,{type:MX.result.blob.type});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]});else download(MX.result.blob,MX.result.name)}catch{}};
+      download(blob,name);mxSet('Clipe renderizado!');
+    }else mxSet(MX.stop?'Interrompido.':'Fim da pré-visualização.');
+  }catch(err){mxSet('');toast('Erro: '+err.message,'bad')}
+  finally{clearInterval(iv);try{els.forEach(e=>e.pause())}catch{}
+    if(MX.out){try{MX.out.gain.value=1}catch{}}
+    MX.running=false;mxProg();$('#mxRen').disabled=$('#mxPrev').disabled=$('#mxBuild').disabled=false;if(MX.plan.length)mxDrawStill()}
+}
+$('#mxPrev').onclick=()=>mxRun(false);
+$('#mxRen').onclick=()=>mxRun(true);
 </script>
 </body>
 </html>
